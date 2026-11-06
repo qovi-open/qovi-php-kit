@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QfA — Guide d'intégration PHP</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.7; }
+header { background: #1e293b; color: #fff; padding: 32px 48px; }
+header h1 { font-size: 2rem; margin-bottom: 8px; }
+header p  { color: #94a3b8; font-size: 1.05rem; }
+.container { max-width: 860px; margin: 0 auto; padding: 40px 24px; }
+h2 { font-size: 1.4rem; color: #1e293b; margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 2px solid #e2e8f0; }
+h3 { font-size: 1.1rem; color: #334155; margin: 24px 0 10px; }
+p  { color: #475569; margin-bottom: 12px; }
+.step { display: flex; gap: 16px; margin-bottom: 20px; align-items: flex-start; }
+.step-num { background: #2563eb; color: #fff; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0; font-size: 0.9rem; }
+.step-content { flex: 1; }
+.step-content strong { color: #1e293b; display: block; margin-bottom: 4px; }
+code { background: #f1f5f9; color: #dc2626; padding: 2px 6px; border-radius: 4px; font-size: 0.9rem; font-family: monospace; }
+pre { background: #1e293b; color: #e2e8f0; padding: 20px; border-radius: 8px; overflow-x: auto; margin: 12px 0; font-size: 0.88rem; line-height: 1.6; }
+pre .comment { color: #64748b; }
+pre .key { color: #7dd3fc; }
+pre .val { color: #86efac; }
+.file-tree { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; font-family: monospace; font-size: 0.9rem; line-height: 2; }
+.file-tree .edit    { color: #16a34a; font-weight: bold; }
+.file-tree .drop    { color: #2563eb; }
+.file-tree .notouch { color: #94a3b8; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: bold; margin-left: 8px; vertical-align: middle; }
+.badge-edit    { background: #dcfce7; color: #16a34a; }
+.badge-drop    { background: #dbeafe; color: #2563eb; }
+.badge-notouch { background: #f1f5f9; color: #94a3b8; }
+.box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 16px 0; }
+.box-warn { border-color: #fbbf24; background: #fffbeb; }
+.box-ok   { border-color: #4ade80; background: #f0fdf4; }
+.box-info { border-color: #7dd3fc; background: #eff6ff; }
+.os-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.os-tab { padding: 8px 20px; border: 2px solid #e2e8f0; border-radius: 6px; cursor: pointer; font-weight: bold; color: #64748b; background: #fff; }
+.os-tab.active { border-color: #2563eb; color: #2563eb; background: #eff6ff; }
+.os-content { display: none; }
+.os-content.active { display: block; }
+ul { margin-left: 20px; color: #475569; margin-bottom: 12px; }
+ul li { margin-bottom: 6px; }
+ol { margin-left: 20px; color: #475569; margin-bottom: 12px; }
+ol li { margin-bottom: 6px; }
+footer { background: #1e293b; color: #64748b; text-align: center; padding: 24px; margin-top: 60px; font-size: 0.9rem; }
+footer a { color: #7dd3fc; text-decoration: none; }
+a { color: #2563eb; }
+</style>
+</head>
+<body>
+
+<header>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+        <span style="font-size:28px;">🔐</span>
+        <h1>QfA — Intégration PHP en 5 minutes</h1>
+    </div>
+    <p style="font-size:1.2rem;color:#fff;font-weight:500;margin-bottom:16px;">Fini les mots de passe !</p>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;">
+        <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:1.4rem;margin-bottom:6px;">1️⃣</div>
+            <p style="font-size:0.82rem;color:#cbd5e1;margin:0;">Votre visiteur clique Login</p>
+        </div>
+        <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:1.4rem;margin-bottom:6px;">2️⃣</div>
+            <p style="font-size:0.82rem;color:#cbd5e1;margin:0;">Un QR code apparaît — il le scanne ou le reçoit sur son mobile</p>
+        </div>
+        <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:1.4rem;margin-bottom:6px;">3️⃣</div>
+            <p style="font-size:0.82rem;color:#cbd5e1;margin:0;">Il valide en un tap</p>
+        </div>
+        <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:1.4rem;margin-bottom:6px;">4️⃣</div>
+            <p style="font-size:0.82rem;color:#cbd5e1;margin:0;">Votre site l'accueille instantanément</p>
+        </div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <span style="background:rgba(125,211,252,0.15);color:#7dd3fc;padding:4px 14px;border-radius:20px;font-size:0.82rem;">MFA par QR code</span>
+        <span style="background:rgba(125,211,252,0.15);color:#7dd3fc;padding:4px 14px;border-radius:20px;font-size:0.82rem;">zéro mot de passe</span>
+        <span style="background:rgba(125,211,252,0.15);color:#7dd3fc;padding:4px 14px;border-radius:20px;font-size:0.82rem;">zéro dépendance</span>
+        <span style="background:rgba(125,211,252,0.15);color:#7dd3fc;padding:4px 14px;border-radius:20px;font-size:0.82rem;">zéro configuration serveur</span>
+    </div>
+</header>
+
+<div class="container">
+
+<!-- ── STRUCTURE ── -->
+<h2>📁 Structure du kit</h2>
+<div class="file-tree">
+qfa-php-kit/<br>
+├── <span class="edit">config.php</span> <span class="badge badge-edit">✏️ À éditer</span><br>
+├── <span class="drop">index.php</span> <span class="badge badge-drop">📋 Drag &amp; drop</span><br>
+├── <span class="drop">private.php</span> <span class="badge badge-drop">📋 Drag &amp; drop</span><br>
+├── <span class="drop">logout.php</span> <span class="badge badge-drop">📋 Drag &amp; drop</span><br>
+├── api/<br>
+│   ├── <span class="notouch">ch1.php</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
+│   └── <span class="notouch">go.php</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
+└── res/<br>
+&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="notouch">qfa-score.js</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="notouch">qfa-mrg.js</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="notouch">qfa-min.js</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;└── <span class="notouch">_QfA.json</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span>
+</div>
+
+<!-- ── PRÉREQUIS ── -->
+<h2>⚙️ Prérequis serveur</h2>
+
+<div class="os-tabs">
+    <div class="os-tab active" onclick="showOS(event, 'linux')">🐧 Linux</div>
+    <div class="os-tab" onclick="showOS(event, 'windows')">🪟 Windows</div>
+</div>
+
+<div id="os-linux" class="os-content active">
+
+    <h3>1. Installer Apache et PHP</h3>
+    <pre>apt update && apt install -y apache2 php php-curl</pre>
+    <p>PHP fonctionne automatiquement avec Apache — aucune configuration supplémentaire n'est nécessaire.</p>
+
+    <h3>2. Copier les fichiers du kit</h3>
+    <pre>cp -r qfa-php-kit/* /var/www/html/
+chown -R www-data:www-data /var/www/html/
+chmod -R 755 /var/www/html/</pre>
+
+    <h3>3. Configurer Apache pour votre domaine</h3>
+    <p>Créez un fichier de configuration pour votre domaine <code>dom.com</code> :</p>
+    <pre><span class="comment"># Fichier : /etc/apache2/sites-available/dom.com.conf</span>
+&lt;VirtualHost *:80&gt;
+    ServerName dom.com
+    ServerAlias www.dom.com
+    DocumentRoot /var/www/html
+    &lt;Directory /var/www/html&gt;
+        AllowOverride All
+        Require all granted
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</pre>
+
+    <p>Activez le site et rechargez Apache :</p>
+    <pre><span class="comment"># Activer le site</span>
+a2ensite dom.com.conf
+
+<span class="comment"># Activer le module rewrite (nécessaire pour les sessions)</span>
+a2enmod rewrite
+
+<span class="comment"># Recharger Apache pour appliquer les changements</span>
+systemctl reload apache2</pre>
+
+    <div class="box box-info">
+        <strong>📂 Où se trouvent les fichiers Apache ?</strong>
+        <ul style="margin-top: 8px;">
+            <li>Fichiers de config des sites : <code>/etc/apache2/sites-available/</code></li>
+            <li>Sites activés : <code>/etc/apache2/sites-enabled/</code></li>
+            <li>Config principale : <code>/etc/apache2/apache2.conf</code></li>
+            <li>Fichiers du site web : <code>/var/www/html/</code></li>
+        </ul>
+    </div>
+
+    <h3>4. HTTPS avec Let's Encrypt (recommandé)</h3>
+
+    <div class="box box-warn">
+        <strong>⚠️ HTTPS est fortement recommandé</strong> — les cookies de session et le WebSocket QfA fonctionnent mieux en HTTPS.
+    </div>
+
+    <p>Let's Encrypt fournit un certificat SSL gratuit et renouvelable automatiquement. L'installation est entièrement guidée :</p>
+
+    <pre><span class="comment"># Installer Certbot</span>
+apt install -y certbot python3-certbot-apache
+
+<span class="comment"># Obtenir et installer le certificat</span>
+certbot --apache -d dom.com -d www.dom.com</pre>
+
+    <p>Certbot pose quelques questions — voici les réponses recommandées :</p>
+
+    <div class="box">
+        <ol>
+            <li><strong>Entrez votre adresse email</strong> → votre email (pour les alertes de renouvellement)</li>
+            <li><strong>Acceptez les conditions d'utilisation</strong> → <code>Y</code></li>
+            <li><strong>Partagez votre email avec l'EFF</strong> → <code>N</code> (optionnel)</li>
+            <li><strong>Rediriger HTTP vers HTTPS ?</strong> → <code>2</code> (Redirect — recommandé)</li>
+        </ol>
+    </div>
+
+    <p>Certbot configure Apache automatiquement et renouvelle le certificat tous les 90 jours sans intervention. ✅</p>
+
+    <p>Pour vérifier que le renouvellement automatique fonctionne :</p>
+    <pre>certbot renew --dry-run</pre>
+
+</div>
+
+<div id="os-windows" class="os-content">
+
+    <h3>1. Installer XAMPP</h3>
+    <p>Téléchargez et installez <a href="https://www.apachefriends.org" target="_blank">XAMPP</a> — Apache + PHP en 1 clic. Démarrez Apache depuis le panneau de contrôle XAMPP.</p>
+
+    <h3>2. Copier les fichiers du kit</h3>
+    <p>Copiez tout le contenu du kit dans :</p>
+    <pre>C:\xampp\htdocs\</pre>
+
+    <h3>3. Tester en local</h3>
+    <pre>http://localhost/index.php</pre>
+
+    <div class="box box-info">
+        <strong>💡 En production sur Windows</strong> — utilisez IIS avec le module PHP ou un hébergement mutualisé (OVH, Infomaniak, etc.) qui fournit Apache + PHP + HTTPS déjà configurés.
+    </div>
+
+</div>
+
+<!-- ── CONFIGURATION ── -->
+<h2>🔑 Configuration — 1 seul fichier à éditer</h2>
+
+<div class="box box-warn">
+    <strong>⚠️ Avant de commencer — obtenez la clé privée de votre site (compte administrateur du site) :</strong>
+    <ol style="margin: 12px 0 0 20px;">
+        <li>Créez une adresse e-mail <code>ch.qovi@votredomaine.com</code> (le préfixe <code>ch.qovi</code> évite tout conflit).</li>
+        <li>Appairez-y le mobile qui validera les authentifications.</li>
+        <li>Connectez-vous sur <a href="https://qovi.ch" target="_blank">qovi.ch</a> avec cette adresse.</li>
+        <li>Copiez la <strong>clé privée</strong> du site dans <code>QOVI_Prv_Us</code>. C'est la <strong>seule</strong> clé à copier : elle ne quitte jamais votre serveur (les requêtes sont signées).</li>
+    </ol>
+</div>
+
+<p>Ouvrez <code>config.php</code> et modifiez ces lignes :</p>
+
+<pre><span class="comment">// ── Clé privée de votre domaine — À REMPLACER ──</span>
+<span class="key">define</span>(<span class="val">'QOVI_Prv_Us'</span>, <span class="val">'COLLEZ_VOTRE_CLE_256BIT_ICI'</span>);
+
+<span class="comment">// ── Page privée par défaut ──</span>
+<span class="key">define</span>(<span class="val">'QFA_REDIRECT_DEFAULT'</span>, <span class="val">'/private.php'</span>);
+
+<span class="comment">// ── Table email → page privée (optionnel) ──</span>
+<span class="key">$QFA_EDR_MAP</span> = [
+    <span class="val">'alice@monsite.com'</span> => <span class="val">'/espace-alice.php'</span>,
+    <span class="val">'bob@monsite.com'</span>   => <span class="val">'/espace-bob.php'</span>,
+];</pre>
+
+<div class="box box-ok">
+    <strong>✅ C'est tout !</strong> Les autres fichiers n'ont pas besoin d'être modifiés.
+</div>
+
+<!-- ── TEST ── -->
+<h2>🧪 Tester</h2>
+
+<div class="step">
+    <div class="step-num">1</div>
+    <div class="step-content">
+        <strong>Ouvrez votre navigateur</strong>
+        <pre>https://dom.com/          <span class="comment"># avec HTTPS</span>
+http://localhost/index.php  <span class="comment"># en local</span></pre>
+    </div>
+</div>
+<div class="step">
+    <div class="step-num">2</div>
+    <div class="step-content">
+        <strong>Cliquez "Login QfA"</strong>
+        <p>Le composant QfA s'affiche avec un champ email.</p>
+    </div>
+</div>
+<div class="step">
+    <div class="step-num">3</div>
+    <div class="step-content">
+        <strong>Saisissez votre email et cliquez <code>&gt;&gt;</code></strong>
+        <p>Un QR code apparaît.</p>
+    </div>
+</div>
+<div class="step">
+    <div class="step-num">4</div>
+    <div class="step-content">
+        <strong>Scannez le QR code avec l'App Qovi</strong>
+        <p>Vous êtes redirigé vers votre page privée. ✅</p>
+    </div>
+</div>
+
+<!-- ── PERSONNALISATION ── -->
+<h2>🎨 Personnalisation</h2>
+<div class="box box-info">
+    <p><strong>Page d'accueil</strong> — modifiez <code>index.php</code> : changez le titre, le texte, les couleurs CSS.</p>
+    <p style="margin-top: 8px;"><strong>Page privée</strong> — modifiez <code>private.php</code> : ajoutez votre contenu dans la section <code>&lt;div class="content"&gt;</code>.</p>
+    <p style="margin-top: 8px;"><strong>Pages supplémentaires</strong> — copiez <code>private.php</code>, renommez-le et ajoutez l'email correspondant dans <code>$QFA_EDR_MAP</code>.</p>
+</div>
+
+<!-- ── SÉCURITÉ ── -->
+<h2>🛡️ Notes de sécurité</h2>
+<ul>
+    <li>Le fichier <code>config.php</code> contient votre clé privée — ne le publiez jamais dans un dépôt public.</li>
+    <li>En production, HTTPS est obligatoire — les cookies de session sont marqués <code>Secure</code> automatiquement.</li>
+    <li>La session expire après <code>QFA_SESSION_TTL</code> secondes (défaut : 1 heure).</li>
+    <li>Les dossiers <code>api/</code> et <code>res/</code> n'ont pas besoin d'être accessibles directement depuis le navigateur.</li>
+</ul>
+
+<!-- ── SUPPORT ── -->
+<h2>💬 Support</h2>
+<div class="box">
+    <p>📧 <a href="mailto:hotline@qovi.ch">hotline@qovi.ch</a></p>
+    <p style="margin-top: 8px;">🌐 <a href="https://qovi.ch" target="_blank">qovi.ch</a></p>
+</div>
+
+</div>
+
+<footer>
+    QfA — Authentification par QR code &nbsp;|&nbsp; <a href="https://qovi.ch">qovi.ch</a>
+</footer>
+
+<script>
+function showOS(e, os) {
+    document.querySelectorAll('.os-tab').forEach(function(t) { t.classList.remove('active'); });
+    document.querySelectorAll('.os-content').forEach(function(c) { c.classList.remove('active'); });
+    document.getElementById('os-' + os).classList.add('active');
+    e.target.classList.add('active');
+}
+</script>
+
+<section style="border:2px solid #0F3ECE;border-radius:8px;padding:16px 20px;margin:28px 0;background:#F3F6FF">
+<h2 style="margin-top:0">Sécurité (version d'octobre 2026)</h2>
+<ul>
+<li><b>La clé privée du site ne quitte jamais votre serveur.</b> Elle n'est jamais envoyée au navigateur, ni écrite dans un journal. Le service Qovi la <b>vérifie à chaque demande</b> : une clé absente ou fausse est refusée (message 651).</li>
+<li><b>La fin de connexion est vérifiée par Qovi.</b> Votre serveur n'ouvre la session que si Qovi confirme : validation réelle sur le mobile, délai de 120 secondes, usage unique, même navigateur que celui qui a lancé la demande. L'adresse e-mail de la session est <b>celle confirmée par Qovi</b>, jamais celle envoyée par le navigateur.</li>
+<li><b>Ne publiez jamais votre clé privée</b> (dépôt git, capture d'écran, message). Si elle a pu être exposée, renouvelez-la depuis votre espace administrateur Qovi.</li>
+<li><b>HTTPS obligatoire</b> sur votre site.</li>
+</ul>
+<p>Fichiers concernés : <code>api/ch1.php</code> (ouvre la demande et la mémorise pour ce navigateur) et <code>api/go.php</code> (fin de connexion vérifiée). Ne les modifiez pas.</p>
+</section>
+<section style="border:2px solid #334155;border-radius:8px;padding:16px 20px;margin:28px 0;background:#F8FAFC">
+<h2 style="margin-top:0">Licence et sources</h2>
+<ul>
+<li><b>Licence : MPL-2.0</b> (identifiant SPDX <code>MPL-2.0</code>), texte complet dans le fichier <code>LICENSE</code> du kit. © 2026 Marc Gandar.</li>
+<li><b>Sources :</b> ce kit est livré sous forme de sources complètes ; la dernière version se télécharge sur <a href="https://qovi.ch">qovi.ch</a>, page des exemples.</li>
+<li><b>Marque :</b> Qovi est une marque de Marc Gandar ; un projet dérivé ne peut pas porter ce nom (voir <code>NOTICE</code>).</li>
+<li><b>Contributions :</b> bienvenues, avec la signature DCO (<code>Signed-off-by</code>, voir <code>CONTRIBUTING.md</code>).</li>
+<li><b>Faille de sécurité :</b> écrivez à <a href="mailto:security@qovi.ch">security@qovi.ch</a>, jamais dans une issue publique (voir <code>SECURITY.md</code>).</li>
+<li><b>Fourni sans garantie</b>, dans les limites prévues par la licence.</li>
+</ul>
+<p lang="en" style="color:#475569"><b>English:</b> licensed under MPL-2.0 (see <code>LICENSE</code>), © 2026 Marc Gandar. Full source code is included; latest version on qovi.ch. Qovi is a trademark of Marc Gandar. Contributions require a DCO sign-off. Report vulnerabilities to security@qovi.ch. Provided without warranty.</p>
+</section>
+</body>
+</html>
