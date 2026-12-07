@@ -16,6 +16,10 @@
  *
  * Étape 2 — Définissez vos pages privées par email (optionnel)
  *
+ * Étape 3 — (optionnel) Votre callback qovi_on_result(), en bas de ce fichier :
+ *   le composant fait lui-même les appels à Qovi, puis vous dit
+ *   « <adresse> : Go » ou « <adresse> : Ko ».
+ *
  * C'est tout !
  */
 
@@ -50,3 +54,22 @@ $QFA_EDR_MAP = [
 
 // ── Durée de session en secondes (défaut : 1 heure) ──────────────────────────
 define('QFA_SESSION_TTL', 3600);
+
+// ── Votre callback (optionnel) ───────────────────────────────────────────────
+// Appelé par le composant APRÈS la réponse de Qovi, à chaque connexion :
+//   $go = true  : Qovi a confirmé que $edr est bien l'utilisateur ; la session
+//                 est ouverte (qovi_user() renvoie $edr). Ouvrez ici la session
+//                 de VOTRE application si vous en avez une, puis renvoyez :
+//                   'page.php' → page où envoyer l'utilisateur,
+//                   null       → QFA_REDIRECT_DEFAULT,
+//                   false      → refuser cette personne (session refermée).
+//   $go = false : connexion refusée par Qovi ; $edr = adresse DEMANDÉE (non
+//                 confirmée), aucune session ; utile pour un journal.
+// Supprimez cette fonction pour garder le comportement par défaut.
+function qovi_on_result(string $edr, bool $go) {
+    global $QFA_EDR_MAP;
+    if (!$go) {
+        return null;                  // ex. : error_log("Qovi Ko : $edr");
+    }
+    return $QFA_EDR_MAP[$edr] ?? null; // table ci-dessus, sinon page par défaut
+}

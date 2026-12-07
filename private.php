@@ -6,14 +6,11 @@
  * Drag & drop dans votre site — aucune modification nécessaire
  */
 require_once __DIR__ . '/config.php';
-session_start();
+require_once __DIR__ . '/api/qovi_session.php';
 
-// Vérifie l'authentification
-$token  = $_COOKIE['qfa_session'] ?? '';
-$stored = $_SESSION['qfa_token']  ?? '';
-$email  = $_SESSION['qfa_email']  ?? '';
-
-if (empty($token) || empty($stored) || $token !== $stored) {
+// Vérifie l'authentification (une ligne à recopier en tête de vos pages privées)
+$email = qovi_user();
+if ($email === null) {
     // Non authentifié → redirige vers la page login
     header('Location: index.php');
     exit;

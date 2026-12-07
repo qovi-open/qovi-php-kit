@@ -272,6 +272,21 @@
  *     QR est masquée (le texte reprend la place). Un vrai QR (lg absent)
  *     s'affiche toujours (règle Marc 28.10).
  *
+ * ── v81 (24.11.2026) — carte des messages du vote (TLP.25) ─────────────
+ *   - Les messages du vote (166, 463 en cours ; 363 acceptée ; 464, 405,
+ *     510 refusée ; 476 expirée) s'affichent dans une CARTE : fond plein,
+ *     cadre fin, coins arrondis, cases de la grille encadrées, phrase du
+ *     bas colorée ; fond teinté selon l'état (blanc, vert, rouge, gris),
+ *     comme la carte du MoB. Le texte Score ne change pas.
+ *   - Table n° -> état surchargeable par style.card du _QfA.json
+ *     ({ "463": "run", ... } ; false = aucune carte). États admis :
+ *     run, ok, ko, exp. Message absent du _QfA.json (« ?n ») : pas de carte.
+ *
+ * ── v80 (23.11.2026) — numéro de message inconnu (MoB.6) ───────────────
+ *   - Tip.t[0] absent de l'index du _QfA.json : le Tip affiche « ?<n> »
+ *     (ex. « ?476 ») au lieu du 1er message de la liste, + avertissement
+ *     en console. Les tags du Tip ne changent pas.
+ *
  * ── v79 (01.11.2026) — le conteneur prend la taille du composant ────────
  *   - À chaque affichage (start, drw, drwTip), le parent du conteneur reçoit
  *     la taille du composant (comme setScreen/setConfig le faisaient déjà) ;
@@ -327,11 +342,34 @@ function QfaCreate() {
 
     var el = null, opts = {}, msgTj = null, msgAti = {}, cssCmpJ = null, cssCmpS = '', spk2s = 'fr';
     var layJ = null, curLay = 255;   // v74 : Lay par message (décor)
+    var curCard = '';   // v81 : état de la carte du vote du message affiché
+    var CARD_DEF = { '166': 'run', '463': 'run', '363': 'ok', '464': 'ko', '405': 'ko', '510': 'ko', '476': 'exp' };   // v81
     var PNL_ON = false;   // v76 : panneau _Pnl désactivé pour le moment (Marc 29.10)
     var LAYBIT = { 291: 8, 254: 16, 223: 32, 235: 64, 228: 64, 256: 128 };   // v74
     var cookie = '';
     try { cookie = localStorage.getItem('qfa_edr') || ''; } catch(e) { cookie = ''; }
     var ws = null, chxG_j = null, chxNaP_s = '', chxUrl_s = '';
+    // (13.11.2026, SiT MoB.2) REPRISE SUR MOBILE. Quand l'utilisateur valide
+    // dans l'app Qovi DU MÊME téléphone, le navigateur passe en arrière-plan :
+    // iOS (et Android) coupe le WebSocket CH2 et le GO poussé par le serveur
+    // est perdu. _pend = une demande est en cours (CH2 ouvert, pas encore de
+    // GO/KO). Au retour au premier plan, on rouvre CH2 avec le même NaP (i:1) :
+    // si le mobile a déjà décidé, le serveur redonne le GO/KO, et tout suit
+    // le chemin normal (callback go_run → le site appelle SiT_3_End, qui
+    // revérifie tout). Ordinateur : rien ne change.
+    var _pend = false;
+    function _isMob() {
+        return /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+    function _resume() {
+        if (!_pend || !chxUrl_s || !_isMob()) return;
+        _wsClose(); _wsOpen();
+    }
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') _resume();
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) _resume() });
     var skIfr = null, skOrig = '', skReady = false, skPendU = '', skEnrolCb = null;   // v73 clé silencieuse
     var tagJ = {}, lastDrw_j = null;
     var screenW = 0;   // v50 : largeur d'écran simulée (0 = fenêtre réelle)   // v49 : tags globaux + dernier état drw()
@@ -1234,6 +1272,34 @@ function QfaCreate() {
         el.appendChild(st);
     }
 
+    // v81 — état de carte d'un n° de message (run, ok, ko, exp) ou ''
+    function _cardOf(n) {
+        var m = (cssCmpJ && cssCmpJ.card !== undefined) ? cssCmpJ.card : CARD_DEF;
+        if (!m || typeof m !== 'object') return '';
+        var v = m[String(n)];
+        return (v === 'run' || v === 'ok' || v === 'ko' || v === 'exp') ? v : '';
+    }
+
+    // v81 — feuille de la carte du vote (une fois, préfixée comme _fitCss)
+    function _cardCss() {
+        if (_q('.qfa-cardcss')) return;
+        var st = document.createElement('style'); st.className = 'qfa-cardcss';
+        var sc = (el.id ? '#' + el.id : '[data-qfa-id="' + qfaUid + '"]') + ' .qfa-card';
+        el.setAttribute('data-qfa-id', qfaUid);
+        var t = function (c) { return sc + '-' + c };
+        st.textContent =
+            sc + '{border:1px solid #E3E4EA;border-radius:12px;background:#fff;box-shadow:0 2px 10px rgba(0,0,40,.12);padding:10px 6px;box-sizing:border-box}' +
+            sc + ' table{border-collapse:separate!important;border-spacing:4px 0!important;background:transparent!important}' +
+            sc + ' th,' + sc + ' td{background:#fff!important;border:1px solid #E3E4EA!important}' +
+            sc + ' thead th{border-bottom:none!important;border-radius:8px 8px 0 0;padding-top:6px}' +
+            sc + ' tbody td{border-top:none!important;border-radius:0 0 8px 8px;color:#666!important;font-size:80%;hyphens:manual;padding-bottom:6px}' +
+            sc + ' .score-inner>p:last-child{color:#0f3ece!important}' +
+            t('ok') + '{background:#f1faf3;border-color:#9bd3a8}' + t('ok') + ' .score-inner>p:last-child{color:#1e8a3a!important}' +
+            t('ko') + '{background:#fdf2f2;border-color:#f0b4b4}' + t('ko') + ' .score-inner>p:last-child{color:#d22!important}' +
+            t('exp') + '{background:#f3f4f6;border-color:#cfd2d8}' + t('exp') + ' .score-inner>p:last-child{color:#555!important}';
+        el.appendChild(st);
+    }
+
     // v59 — dsp : adresse mémorisée par l'hôte Flutter (SharedPreferences web)
     function _hostCookie() {
         try {
@@ -1489,6 +1555,7 @@ function QfaCreate() {
             var bckL = _q('.qfa-bck');   // v74 : fond caché par Lay ou par l'œil
             if (bckL) { bckL.style.visibility = _hidden(CFG_BCK) ? 'hidden' : '' }
             _drwHdr();   // v61
+            curCard = '';   // v81
             if (tip_j === null) {
                 _drwTip('');
             } else {
@@ -1510,7 +1577,10 @@ function QfaCreate() {
                 } else if (tip_j.t && tip_j.t.length) {
                     if (!isNaN(parseFloat(tip_j.t[0])) && isFinite(tip_j.t[0])) {
                         var msgI_s = tip_j.t[0];
-                        scoS = msgTj[(msgAti[msgI_s] || 1) - 1] || '';
+                        var pos80_i = msgAti[msgI_s] || 0;   // v80 : n° inconnu -> « ?n »
+                        scoS = pos80_i ? (msgTj[pos80_i - 1] || '') : ('c0_?' + msgI_s);
+                        curCard = pos80_i ? _cardOf(msgI_s) : '';   // v81
+                        if (!pos80_i) { console.warn('[QfA] message ' + msgI_s + ' absent du _QfA.json') }
                         for (var k = 1; k < tip_j.t.length; k += 2) { scoS = scoS.split(tip_j.t[k]).join(tip_j.t[k + 1]) }
                         var soEl = _q('.qfa-msg-so'); soEl.style.display = 'inline'; soEl.textContent = msgI_s;
                     } else {
@@ -1579,22 +1649,33 @@ function QfaCreate() {
     // Ouvre le WebSocket d'appairage et route les réponses selon leur code
     function _wsOpen() {
         if (!chxUrl_s) { console.error('[QfA WS] URL manquante'); return }
-        ws = new WebSocket(chxUrl_s);
-        ws.onopen = function () { _wsSend({ g: chxG_j, c: { i: 1, u: chxNaP_s } }); _skInit(chxNaP_s) };
-        ws.onmessage = function (evt) {
+        // (13.11) chaque socket ne touche à `ws` que si elle est encore la
+        // socket courante : la fermeture tardive d'une ancienne socket (reprise)
+        // ne doit ni effacer la nouvelle ni signaler une erreur.
+        var me = new WebSocket(chxUrl_s);
+        ws = me; _pend = true;
+        me.onopen = function () { if (ws !== me) return; _wsSend({ g: chxG_j, c: { i: 1, u: chxNaP_s } }); _skInit(chxNaP_s) };
+        me.onmessage = function (evt) {
+            if (ws !== me) return;
             try {
                 var bck_j = JSON.parse(evt.data), r_i = bck_j.Tip && bck_j.Tip.r;
                 switch (r_i) {
                     case RES_OK: drw(bck_j); break;
-                    case RES_KO: _wsClose(); drw(bck_j); _notify({ action: 'ko', data: bck_j }); break;
-                    case RES_GO: _wsClose(); drw(bck_j); _skEnrolThen(bck_j, function () { _notify({ action: (opts.mode === 'edt' ? 'go_edt' : 'go_run'), g: bck_j.g }) }); break;
-                    case RES_OG: _wsClose(); drw(bck_j); _notify({ action: 'og', data: bck_j }); break;
+                    case RES_KO: _pend = false; _wsClose(); drw(bck_j); _notify({ action: 'ko', data: bck_j }); break;
+                    case RES_GO: _pend = false; _wsClose(); drw(bck_j); _skEnrolThen(bck_j, function () { _notify({ action: (opts.mode === 'edt' ? 'go_edt' : 'go_run'), g: bck_j.g }) }); break;
+                    case RES_OG: _pend = false; _wsClose(); drw(bck_j); _notify({ action: 'og', data: bck_j }); break;
                     default: drw(bck_j);
                 }
             } catch (e) { console.error('[QfA WS] Erreur parsing message', e) }
         };
-        ws.onclose = function () { ws = null };
-        ws.onerror = function (e) { console.error('[QfA WS] Erreur', e); _wsClose(); _notify({ action: 'ko', error: 'ws_error' }) };
+        me.onclose = function () { if (ws === me) ws = null };
+        me.onerror = function (e) {
+            if (ws !== me) return;
+            // (13.11) sur mobile, une coupure pendant la mise en veille n'est
+            // pas un échec : on garde la demande, la reprise la rouvrira.
+            if (_pend && _isMob() && document.visibilityState !== 'visible') { ws = null; return }
+            console.error('[QfA WS] Erreur', e); _pend = false; _wsClose(); _notify({ action: 'ko', error: 'ws_error' })
+        };
     }
 
     // Envoie le 2e clic du protocole d'appairage (scan/clic confirmé)
@@ -1666,6 +1747,7 @@ function QfaCreate() {
     // API publique — affiche un texte Score brut, hors cycle drw() normal
     function drwTip(tip_s) {
         if (!el || !cssCmpJ) { setTimeout(function() { drwTip(tip_s) }, 200); return }
+        curCard = '';   // v81 : texte brut = pas de carte
         _drwTip(tip_s); el.style.display = 'block'; _hostFit(true); _fitMsg();   // v69 (v79 : parent)
     }
 
@@ -1695,9 +1777,9 @@ function QfaCreate() {
         var spT_s = (vp.pct > 0) ? '<div style="flex:' + top_i + ' 0 0;min-height:0;"></div>' : '';
         var spB_s = (vp.pct > 0) ? '<div style="flex:' + (100 - top_i) + ' 0 0;min-height:0;"></div>' : '';
         msg.innerHTML = spT_s +
-            '<div class="qfa-msgc" style="flex-shrink:0;color:' + color + ';font-family:' + font + ';">' + scoreHtml_s + '</div>' +
+            '<div class="qfa-msgc' + (curCard ? ' qfa-card qfa-card-' + curCard : '') + '" style="flex-shrink:0;color:' + color + ';font-family:' + font + ';">' + scoreHtml_s + '</div>' +
             spB_s;
-        _fitCss(); _placeMsg(msg, ti[0], ti[1]);   // v69
+        _fitCss(); if (curCard) { _cardCss() } _placeMsg(msg, ti[0], ti[1]);   // v69 (v81 : carte)
         delete msg.dataset.top0; delete msg.dataset.h0;
     }
 

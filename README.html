@@ -95,7 +95,8 @@ qfa-php-kit/<br>
 ├── <span class="drop">logout.php</span> <span class="badge badge-drop">📋 Drag &amp; drop</span><br>
 ├── api/<br>
 │   ├── <span class="notouch">ch1.php</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
-│   └── <span class="notouch">go.php</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
+│   ├── <span class="notouch">go.php</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
+│   └── <span class="notouch">qovi_session.php</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
 └── res/<br>
 &nbsp;&nbsp;&nbsp;&nbsp;├── <span class="notouch">qfa-score.js</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
 &nbsp;&nbsp;&nbsp;&nbsp;├── <span class="notouch">qfa-mrg.js</span> <span class="badge badge-notouch">🔒 Ne pas toucher</span><br>
@@ -232,6 +233,28 @@ certbot --apache -d dom.com -d www.dom.com</pre>
     <span class="val">'bob@monsite.com'</span>   => <span class="val">'/espace-bob.php'</span>,
 ];</pre>
 
+<h3>Votre callback (facultatif)</h3>
+<p>Le composant fait lui-même les deux appels à Qovi (ouverture de la demande, puis vérification de la réponse). Ensuite seulement, il appelle <b>votre</b> fonction <code>qovi_on_result()</code>, en bas de <code>config.php</code>, avec deux paramètres : l'adresse e-mail et le verdict <b>Go</b> (<code>true</code>) ou <b>Ko</b> (<code>false</code>). Vous n'appelez jamais Qovi vous-même.</p>
+<pre><span class="comment">// ── Votre callback (facultatif) — appelé par le composant APRÈS la réponse de Qovi ──</span>
+<span class="key">function</span> qovi_on_result(string <span class="key">$edr</span>, bool <span class="key">$go</span>) {
+    <span class="key">if</span> (!<span class="key">$go</span>) <span class="key">return</span> null;   <span class="comment">// Ko : refus ; $edr = adresse DEMANDÉE ; aucune session</span>
+    <span class="comment">// Go : $edr est confirmée par Qovi, la session est ouverte (qovi_user() === $edr).</span>
+    <span class="comment">// Ouvrez ici la session de VOTRE application si vous en avez une.</span>
+    <span class="key">return</span> <span class="key">$QFA_EDR_MAP</span>[<span class="key">$edr</span>] ?? null; <span class="comment">// page, null = page par défaut, false = refuser</span>
+}</pre>
+<ul>
+    <li><b>Go</b> : l'adresse est celle <b>confirmée par Qovi</b> et la session du kit est déjà ouverte. Renvoyez la page où envoyer l'utilisateur, <code>null</code> pour <code>QFA_REDIRECT_DEFAULT</code>, ou <code>false</code> pour refuser cette personne (le kit referme la session).</li>
+    <li><b>Ko</b> : Qovi a refusé (ou n'a pas répondu). L'adresse est celle <b>demandée</b>, jamais confirmée : ne l'utilisez que pour un journal. Aucune session n'est ouverte, la valeur renvoyée est ignorée.</li>
+    <li>Sans cette fonction, le comportement par défaut s'applique : table <code>$QFA_EDR_MAP</code>, sinon <code>QFA_REDIRECT_DEFAULT</code>.</li>
+</ul>
+
+<h3>Protéger vos propres pages</h3>
+<p>En tête de chaque page privée, deux lignes suffisent (c'est ce que fait <code>private.php</code>) :</p>
+<pre><span class="key">require_once</span> __DIR__ . <span class="val">'/config.php'</span>;
+<span class="key">require_once</span> __DIR__ . <span class="val">'/api/qovi_session.php'</span>;
+<span class="key">$email</span> = qovi_user();   <span class="comment">// adresse connectée, ou null</span>
+<span class="key">if</span> (<span class="key">$email</span> === null) { header(<span class="val">'Location: index.php'</span>); exit; }</pre>
+
 <div class="box box-ok">
     <strong>✅ C'est tout !</strong> Les autres fichiers n'ont pas besoin d'être modifiés.
 </div>
@@ -274,7 +297,7 @@ http://localhost/index.php  <span class="comment"># en local</span></pre>
 <div class="box box-info">
     <p><strong>Page d'accueil</strong> — modifiez <code>index.php</code> : changez le titre, le texte, les couleurs CSS.</p>
     <p style="margin-top: 8px;"><strong>Page privée</strong> — modifiez <code>private.php</code> : ajoutez votre contenu dans la section <code>&lt;div class="content"&gt;</code>.</p>
-    <p style="margin-top: 8px;"><strong>Pages supplémentaires</strong> — copiez <code>private.php</code>, renommez-le et ajoutez l'email correspondant dans <code>$QFA_EDR_MAP</code>.</p>
+    <p style="margin-top: 8px;"><strong>Pages supplémentaires</strong> — copiez <code>private.php</code>, renommez-le et ajoutez l'email correspondant dans <code>$QFA_EDR_MAP</code> (ou choisissez la page dans votre callback <code>qovi_on_result()</code>). Chaque page commence par la garde <code>qovi_user()</code> ci-dessus.</p>
 </div>
 
 <!-- ── SÉCURITÉ ── -->

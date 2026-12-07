@@ -218,7 +218,17 @@ var QfaScore = (function () {
             '.score sup { vertical-align: super; font-size: 0.75em; }',
             '.score a { color: #0066cc; text-decoration: none; }',
             '.score a:hover { text-decoration: underline; }',
-            '.score hr { border: none; border-top: 1px solid #ddd; margin: 15px 0; }'
+            '.score hr { border: none; border-top: 1px solid #ddd; margin: 15px 0; }',
+            // Couleurs kX_…_kX (25.11.2026) : palette par défaut, que la
+            // feuille de style du site peut redéfinir (.score .kr { color: … })
+            '.score .kk { color: #000000; }',
+            '.score .kr { color: #D32F2F; }',
+            '.score .kg { color: #2E7D32; }',
+            '.score .ky { color: #F9A825; }',
+            '.score .kb { color: #1565C0; }',
+            '.score .km { color: #C026D3; }',
+            '.score .kc { color: #00838F; }',
+            '.score .kw { color: #FFFFFF; }'
         ].join('\n') + '\n';
 
         return css_s;
@@ -289,7 +299,8 @@ var QfaScore = (function () {
     //   Formats inline : b_..._b gras, i_..._i italique, u_..._u souligné,
     //                    s_..._s barré, c_..._c code, h_URL_h_texte_h lien,
     //                    __ espace insécable, _r_ saut de ligne (r_ seul :
-    //                    seulement en début de contenu ou après un espace)
+    //                    seulement en début de contenu ou après un espace),
+    //                    kr_..._kr couleur (k r g y b m c w, voir _applyInline)
     //
     // score_s  : texte au format Score
     // target_i : indice de cible (défaut TARGET_AWP)
@@ -336,14 +347,34 @@ var QfaScore = (function () {
         // ou un tag (%Url) que le site remplace par sa propre valeur.
         function _urlOk(u) { return /^(https?:|mailto:|\/|#|%[A-Za-z])/i.test(u); }
 
+        // ── Paire op(.+?)cl (globale), en temps linéaire (25.11.2026) ──────
+        // Début « op », fin au premier « cl » situé au moins un caractère plus
+        // loin ; s'il n'y en a pas, aucun début plus loin n'en trouvera.
+        // Un début « b_ », « c_ » ou « m_ » précédé de « k » fait partie d'un
+        // code couleur (kb_, kc_, km_) : ce n'est pas un début.
+        function _pairs(s, op, cl, fn) {
+            var skipK_b = (op === 'b_' || op === 'c_' || op === 'm_');
+            var out_s = '', pos_i = 0, frm_i = 0;
+            for (;;) {
+                var a_i = s.indexOf(op, frm_i);
+                if (a_i < 0) break;
+                if (skipK_b && a_i > 0 && s.charAt(a_i - 1) === 'k') { frm_i = a_i + 1; continue; }
+                var b_i = s.indexOf(cl, a_i + op.length + 1);
+                if (b_i < 0) break;
+                out_s += s.substring(pos_i, a_i) + fn(s.substring(a_i + op.length, b_i));
+                pos_i = frm_i = b_i + cl.length;
+            }
+            return out_s + s.substring(pos_i);
+        }
+
         // ── Résumé : Applique les formats inline Score → HTML ─────────────────
         // Ordre : code c_..._c protégé → échappement → retours → espaces
-        // insécables → liens → paires → non fermés → code restauré.
+        // insécables → liens → couleurs → paires → non fermés → code restauré.
         function _applyInline(s) {
             var codes_ts = [];
             // \u0001 et \u0002 servent de marqueurs internes : retirés du texte
             s = s.replace(/[\u0001\u0002]/g, '');
-            s = s.replace(/c_([\s\S]+?)_c/g, function (m, c) {
+            s = _pairs(s, 'c_', '_c', function (c) {
                 codes_ts.push(_esc(c));
                 return '\u0001' + (codes_ts.length - 1) + '\u0002';
             });
@@ -359,24 +390,35 @@ var QfaScore = (function () {
             s = s.replace(/h_([\s\S]+?)_h_([\s\S]+?)_h/g, function (m, u, t) {
                 return _urlOk(u) ? '<a href="' + u + '">' + t + '</a>' : t;
             });
+            // Couleurs (25.11.2026) : kX_…_kX → <span class="kX">, X = lettre
+            // anglaise : k blacK, r red, g green, y yellow, b blue, m magenta,
+            // c cyan, w white. La teinte vient de la feuille de style du site.
+            var COLORS_S = 'krgybmcw';
+            for (var ci = 0; ci < COLORS_S.length; ci++) {
+                (function (x) {
+                    s = _pairs(s, 'k' + x + '_', '_k' + x, function (c) { return '<span class="k' + x + '">' + c + '</span>'; });
+                })(COLORS_S.charAt(ci));
+            }
             // Formats par paires fermées
-            s = s.replace(/b_([\s\S]+?)_b/g, '<strong>$1</strong>');
-            s = s.replace(/i_([\s\S]+?)_i/g, '<em>$1</em>');
-            s = s.replace(/u_([\s\S]+?)_u/g, '<u>$1</u>');
-            s = s.replace(/s_([\s\S]+?)_s/g, '<s>$1</s>');
-            s = s.replace(/m_([\s\S]+?)_m/g, '<small>$1</small>');
-            s = s.replace(/d_([\s\S]+?)_d/g, '<sub>$1</sub>');
-            s = s.replace(/e_([\s\S]+?)_e/g, '<sup>$1</sup>');
+            var PAIRS_TS = [['b', 'strong'], ['i', 'em'], ['u', 'u'], ['s', 's'], ['m', 'small'], ['d', 'sub'], ['e', 'sup']];
+            for (var pi = 0; pi < PAIRS_TS.length; pi++) {
+                (function (k, tag) {
+                    s = _pairs(s, k + '_', '_' + k, function (c) { return '<' + tag + '>' + c + '</' + tag + '>'; });
+                })(PAIRS_TS[pi][0], PAIRS_TS[pi][1]);
+            }
             // Formats non fermés : un code en début de mot ouvre jusqu'à la
             // fin de la ligne ; fermetures dans l'ordre inverse d'ouverture.
             var NF_TS = { b: 'strong', i: 'em', u: 'u', s: 's', m: 'small', d: 'sub', e: 'sup' };
             var open_ts = [];
-            s = s.replace(/(^|[ \t(;:,.!?])([biusmde])_/g, function (m, pre, k) {
+            s = s.replace(/(^|[ \t(;:,.!?])(?:([biusmde])_|k([krgybmcw])_)/g, function (m, pre, k, x) {
+                k = k || ('k' + x);
                 if (open_ts.indexOf(k) >= 0) return m;
                 open_ts.push(k);
-                return pre + '<' + NF_TS[k] + '>';
+                return pre + (k.length === 2 ? '<span class="' + k + '">' : '<' + NF_TS[k] + '>');
             });
-            for (var oi = open_ts.length - 1; oi >= 0; oi--) { s += '</' + NF_TS[open_ts[oi]] + '>'; }
+            for (var oi = open_ts.length - 1; oi >= 0; oi--) {
+                s += open_ts[oi].length === 2 ? '</span>' : '</' + NF_TS[open_ts[oi]] + '>';
+            }
             // Restaurer le code inline
             s = s.replace(/\u0001(\d+)\u0002/g, function (m, n) { return '<code>' + codes_ts[+n] + '</code>'; });
             return s;
